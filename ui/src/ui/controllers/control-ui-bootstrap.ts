@@ -13,11 +13,33 @@ export type ControlUiBootstrapState = {
   serverVersion: string | null;
 };
 
+type DevWindow = Window & { __OPENCLAW_CONTROL_UI_DEV__?: boolean };
+
+function isViteDevServerPage() {
+  if (typeof document === "undefined") {
+    return false;
+  }
+  return Boolean(document.querySelector('script[src*="@vite/client"]'));
+}
+
+function shouldSkipBootstrapFetch() {
+  if (typeof window !== "undefined") {
+    const override = (window as DevWindow).__OPENCLAW_CONTROL_UI_DEV__;
+    if (typeof override === "boolean") {
+      return override;
+    }
+  }
+  return isViteDevServerPage();
+}
+
 export async function loadControlUiBootstrapConfig(state: ControlUiBootstrapState) {
   if (typeof window === "undefined") {
     return;
   }
   if (typeof fetch !== "function") {
+    return;
+  }
+  if (shouldSkipBootstrapFetch()) {
     return;
   }
 
