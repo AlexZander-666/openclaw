@@ -4,8 +4,26 @@ import { describe, expect, it, vi } from "vitest";
 import { CONTROL_UI_BOOTSTRAP_CONFIG_PATH } from "../../../../src/gateway/control-ui-contract.js";
 import { loadControlUiBootstrapConfig } from "./control-ui-bootstrap.ts";
 
+type DevWindow = Window & { __OPENCLAW_CONTROL_UI_DEV__?: boolean };
+
 describe("loadControlUiBootstrapConfig", () => {
+  function setViteDevClientScript(enabled: boolean) {
+    document.querySelector('script[src="/@vite/client"]')?.remove();
+    if (!enabled) {
+      return;
+    }
+    const script = document.createElement("script");
+    script.type = "module";
+    script.src = "/@vite/client";
+    document.head.appendChild(script);
+  }
+
+  function setDevOverride(value: boolean | undefined) {
+    (window as DevWindow).__OPENCLAW_CONTROL_UI_DEV__ = value;
+  }
+
   it("loads assistant identity from the bootstrap endpoint", async () => {
+    setDevOverride(false);
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -39,6 +57,7 @@ describe("loadControlUiBootstrapConfig", () => {
   });
 
   it("ignores failures", async () => {
+    setDevOverride(false);
     const fetchMock = vi.fn().mockResolvedValue({ ok: false });
     vi.stubGlobal("fetch", fetchMock as unknown as typeof fetch);
 
@@ -64,6 +83,7 @@ describe("loadControlUiBootstrapConfig", () => {
   });
 
   it("normalizes trailing slash basePath for bootstrap fetch path", async () => {
+    setDevOverride(false);
     const fetchMock = vi.fn().mockResolvedValue({ ok: false });
     vi.stubGlobal("fetch", fetchMock as unknown as typeof fetch);
 
@@ -85,5 +105,29 @@ describe("loadControlUiBootstrapConfig", () => {
     expect(state.serverVersion).toBeNull();
 
     vi.unstubAllGlobals();
+  });
+
+  it("skips bootstrap fetch when running on the Vite dev server", async () => {
+    setDevOverride(undefined);
+    setViteDevClientScript(true);
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock as unknown as typeof fetch);
+
+    const state = {
+      basePath: "",
+      assistantName: "Assistant",
+      assistantAvatar: null,
+      assistantAgentId: null,
+      serverVersion: null,
+    };
+
+    await loadControlUiBootstrapConfig(state);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(state.assistantName).toBe("Assistant");
+
+    vi.unstubAllGlobals();
+    setDevOverride(undefined);
+    setViteDevClientScript(false);
   });
 });
