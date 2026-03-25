@@ -63,10 +63,13 @@ Parameters:
 ### Discovery Flow
 
 1. Resolve the user OpenClaw home and extensions directory.
-2. Locate the global `openclaw` package by starting from the resolved `openclaw` command and deriving the global npm package path.
+2. Locate the global `openclaw` package. Preferred order:
+   - derive from the resolved `openclaw` command when the command shim clearly points at the global npm install tree
+   - fall back to the active global npm root when the command-based derivation is unavailable or ambiguous
 3. Validate that the located host package is usable for plugin SDK imports.
 4. Resolve target plugin directories from `-Plugin` or `-All`.
-5. For each plugin, inspect `<plugin>/node_modules/openclaw`.
+5. Limit bulk repair targets to directories that look like installed plugins, such as directories containing `package.json` or `openclaw.plugin.json`.
+6. For each target plugin, inspect `<plugin>/node_modules/openclaw`.
 
 ### Repair Rules
 
@@ -77,6 +80,7 @@ For each targeted plugin:
 - If the path already exists and resolves to the correct target, report `AlreadyCorrect`.
 - If the path exists but points elsewhere, report the mismatch and replace it only when `-Force` is provided.
 - If the path exists as a real directory instead of a link, do not delete it by default; report `Skipped` unless `-Force` is provided.
+- If a scanned directory does not satisfy the plugin-directory heuristic, ignore it and do not report it as a repair target.
 
 Windows repair will use a directory junction rather than a symbolic link because junction creation is more broadly compatible with standard user shells and does not depend on developer mode.
 
